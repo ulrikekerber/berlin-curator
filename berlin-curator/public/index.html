@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Berlin Weekend Curator</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css"/>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;background:#f9f9f7;color:#1a1a1a;padding:24px 16px;min-height:100vh}
+.container{max-width:680px;margin:0 auto}
+h1{font-size:22px;font-weight:500;margin-bottom:4px}
+.subtitle{font-size:13px;color:#666;margin-bottom:24px}
+.section{margin-bottom:20px}
+.section-label{font-size:11px;font-weight:500;letter-spacing:0.08em;color:#999;margin-bottom:8px;text-transform:uppercase}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{display:inline-block;padding:6px 14px;border-radius:20px;font-size:13px;cursor:pointer;border:1px solid #ddd;background:#fff;color:#555;transition:all 0.15s;user-select:none}
+.chip.selected{background:#1a1a1a;color:#fff;border-color:#1a1a1a}
+.chip:hover:not(.selected){background:#f0f0ec}
+.date-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px}
+.date-chip{padding:10px 12px;border-radius:10px;font-size:13px;cursor:pointer;border:1px solid #ddd;background:#fff;color:#555;transition:all 0.15s;user-select:none;text-align:center;line-height:1.3}
+.date-chip.selected{background:#1a1a1a;color:#fff;border-color:#1a1a1a}
+.date-chip:hover:not(.selected){background:#f0f0ec}
+.date-label{font-weight:500;font-size:13px}
+.date-sub{font-size:11px;opacity:0.6;margin-top:2px}
+.custom-date-wrap{margin-top:10px;display:none}
+input[type="date"]{padding:8px 12px;border-radius:8px;border:1px solid #ddd;background:#fff;font-size:13px;font-family:inherit;color:#1a1a1a;width:100%}
+input[type="date"]:focus{outline:none;border-color:#888}
+button{font-size:14px;padding:10px 20px;border-radius:8px;border:1px solid #ccc;background:#fff;cursor:pointer;transition:all 0.15s;font-family:inherit}
+button:hover:not(:disabled){background:#f0f0ec}
+button:disabled{opacity:0.4;cursor:not-allowed}
+button.primary{width:100%;padding:12px;font-size:15px;border-color:#1a1a1a;margin-top:4px}
+#map{height:300px;width:100%;border-radius:12px;border:1px solid #e5e5e5;margin-bottom:16px}
+.event-card{background:#fff;border:1px solid #e5e5e5;border-radius:12px;overflow:hidden;margin-bottom:12px}
+.card-top{padding:14px 16px 10px}
+.card-header{display:flex;align-items:flex-start;justify-content:space-between;gap:8px;margin-bottom:8px}
+.card-num{width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:500;color:#fff;flex-shrink:0}
+.card-title{font-weight:500;font-size:14px;margin-bottom:2px}
+.card-meta{font-size:12px;color:#888}
+.badge{font-size:11px;font-weight:500;padding:3px 8px;border-radius:6px;white-space:nowrap}
+.free-badge{font-size:11px;padding:2px 8px;border-radius:6px;background:#eaf3de;color:#3B6D11;margin-top:4px;display:inline-block}
+.card-body{padding:0 16px}
+.card-why{font-size:13px;line-height:1.7;margin-bottom:8px}
+.card-footer{padding:10px 16px 12px;border-top:1px solid #f0f0ec;display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.card-honest{font-size:12px;color:#999;line-height:1.6;flex:1;font-style:italic}
+.card-link{font-size:12px;color:#185FA5;white-space:nowrap;flex-shrink:0;text-decoration:none}
+.search-summary{font-size:12px;color:#999;font-style:italic;margin-bottom:12px}
+.results-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}
+.results-title{font-size:18px;font-weight:500}
+.results-sub{font-size:12px;color:#999;margin-top:2px}
+.loading{padding:1rem 0;font-size:13px;color:#888}
+.error{padding:12px 14px;background:#FCEBEB;border-radius:8px;font-size:13px;color:#A32D2D;margin-bottom:1rem}
+.hidden{display:none}
+hr{border:none;border-top:1px solid #eee;margin:20px 0}
+</style>
+</head>
+<body>
+<div class="container">
+
+  <div id="form-view">
+    <h1>Berlin weekend curator</h1>
+    <p class="subtitle">Tell it when, who you are, and what you're up for. It finds what's worth going to — and shows you where.</p>
+
+    <div class="section">
+      <div class="section-label">When do you want to go?</div>
+      <div class="date-grid" id="date-chips"></div>
+      <div class="custom-date-wrap" id="custom-date-wrap">
+        <input type="date" id="custom-date-input"/>
+      </div>
+    </div>
+
+    <div class="section">
+      <div class="section-label">Your mood</div>
+      <div class="chips" id="mood-chips"></div>
+    </div>
+
+    <div class="section">
+      <div class="section-label">Energy level</div>
+      <div class="chips" id="energy-chips"></div>
+    </div>
+
+    <div class="section">
+      <div class="section-label">Going with</div>
+      <div class="chips" id="company-chips"></div>
+    </div>
+
+    <div class="section">
+      <div class="section-label">Interested in (optional)</div>
+      <div class="chips" id="type-chips"></div>
+    </div>
+
+    <div id="error-form" class="error hidden"></div>
+    <div id="loading-msg" class="loading hidden"></div>
+    <button class="primary" id="run-btn" disabled onclick="runAgent()">Complete the form to continue</button>
+  </div>
+
+  <div id="results-view" class="hidden">
+    <div class="results-header">
+      <div>
+        <div class="results-title">Your Berlin picks</div>
+        <div class="results-sub" id="results-sub"></div>
+      </div>
+      <button onclick="resetForm()">Start over</button>
+    </div>
+    <p class="search-summary" id="search-summary"></p>
+    <div id="map"></div>
+    <div id="event-cards"></div>
+  </div>
+
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+const MOODS=["curious","social","quiet","adventurous","romantic","inspired","lazy"];
+const ENERGY=["low — something easy","medium — up for most things","high — let's go all in"];
+const COMPANY=["solo","with a date","with friends","with kids","with my dog"];
+const TYPES=["art & exhibitions","music & concerts","film","food & markets","nature & outdoors","talks & culture","nightlife","free only"];
+const PINS={art:"#378ADD",music:"#BA7517",film:"#888780",food:"#3B6D11",nature:"#3B6D11",culture:"#185FA5",nightlife:"#A32D2D",market:"#854F0B"};
+const BADGES={art:"background:#E6F1FB;color:#185FA5",music:"background:#FAEEDA;color:#854F0B",film:"background:#F1EFE8;color:#5F5E5A",food:"background:#EAF3DE;color:#3B6D11",nature:"background:#EAF3DE;color:#3B6D11",culture:"background:#E6F1FB;color:#185FA5",nightlife:"background:#FCEBEB;color:#A32D2D",market:"background:#FAEEDA;color:#854F0B"};
+
+let sel={date:null,dateLabel:null,mood:null,energy:null,company:null,types:[]};
+let mapInstance=null;
+
+function addDays(d,n){const r=new Date(d);r.setDate(r.getDate()+n);return r;}
+function isoDate(d){return d.toISOString().split("T")[0];}
+function fmtDate(d){return d.toLocaleDateString("de-DE",{weekday:"short",day:"numeric",month:"short"});}
+function longDate(d){return d.toLocaleDateString("en-GB",{weekday:"long",day:"numeric",month:"long",year:"numeric"});}
+
+function buildDates(){
+  const now=new Date();
+  const dow=now.getDay();
+  const toSat=dow===0?6:dow===6?0:6-dow;
+  const toSun=dow===0?0:7-dow;
+  const toFri=dow===0?5:dow<=5?5-dow:6;
+  const opts=[];
+  opts.push({label:"Today",sub:fmtDate(now),iso:isoDate(now)});
+  if(toFri>0&&toFri<6)opts.push({label:"This Friday",sub:fmtDate(addDays(now,toFri)),iso:isoDate(addDays(now,toFri))});
+  if(toSat>0)opts.push({label:"This Saturday",sub:fmtDate(addDays(now,toSat)),iso:isoDate(addDays(now,toSat))});
+  if(toSun>0)opts.push({label:"This Sunday",sub:fmtDate(addDays(now,toSun)),iso:isoDate(addDays(now,toSun))});
+  opts.push({label:"Next Saturday",sub:fmtDate(addDays(now,toSat+7)),iso:isoDate(addDays(now,toSat+7))});
+  opts.push({label:"Next Sunday",sub:fmtDate(addDays(now,toSun+7)),iso:isoDate(addDays(now,toSun+7))});
+  opts.push({label:"Pick a date",sub:"choose below",iso:"custom"});
+  const el=document.getElementById("date-chips");
+  opts.forEach(opt=>{
+    const div=document.createElement("div");
+    div.className="date-chip";
+    div.innerHTML=`<div class="date-label">${opt.label}</div><div class="date-sub">${opt.sub}</div>`;
+    div.onclick=()=>{
+      el.querySelectorAll(".date-chip").forEach(c=>c.classList.remove("selected"));
+      div.classList.add("selected");
+      const wrap=document.getElementById("custom-date-wrap");
+      if(opt.iso==="custom"){wrap.style.display="block";sel.date=null;sel.dateLabel=null;}
+      else{wrap.style.display="none";sel.date=opt.iso;sel.dateLabel=opt.label+" ("+opt.sub+")";}
+      updateBtn();
+    };
+    el.appendChild(div);
+  });
+  document.getElementById("custom-date-input").addEventListener("change",function(){
+    if(!this.value)return;
+    sel.date=this.value;
+    sel.dateLabel=longDate(new Date(this.value+"T12:00:00"));
+    updateBtn();
+  });
+}
+
+function buildChips(id,opts,key,single){
+  const el=document.getElementById(id);
+  opts.forEach(opt=>{
+    const s=document.createElement("span");
+    s.className="chip";s.textContent=opt;
+    s.onclick=()=>{
+      if(single){
+        el.querySelectorAll(".chip").forEach(c=>c.classList.remove("selected"));
+        sel[key]=sel[key]===opt?null:opt;
+        if(sel[key])s.classList.add("selected");
+      } else {
+        s.classList.toggle("selected");
+        sel.types=s.classList.contains("selected")?[...sel.types,opt]:sel.types.filter(t=>t!==opt);
+      }
+      updateBtn();
+    };
+    el.appendChild(s);
+  });
+}
+
+function updateBtn(){
+  const btn=document.getElementById("run-btn");
+  const ok=sel.date&&sel.mood&&sel.energy&&sel.company;
+  btn.disabled=!ok;
+  if(!sel.date)btn.textContent="Pick a date to continue";
+  else if(!sel.mood||!sel.energy||!sel.company)btn.textContent="Complete your profile to continue";
+  else btn.textContent="Find my Berlin picks ↗";
+}
+
+function makePin(num,color){
+  return L.divIcon({
+    html:`<div style="width:28px;height:28px;border-radius:50% 50% 50% 0;background:${color};transform:rotate(-45deg);display:flex;align-items:center;justify-content:center;border:2px solid white;box-shadow:0 2px 4px rgba(0,0,0,0.2)"><span style="transform:rotate(45deg);color:white;font-size:12px;font-weight:500">${num}</span></div>`,
+    className:"",iconSize:[28,28],iconAnchor:[14,28],popupAnchor:[0,-30]
+  });
+}
+
+function buildMap(events){
+  if(mapInstance){mapInstance.remove();mapInstance=null;}
+  mapInstance=L.map("map",{zoomControl:true,scrollWheelZoom:false}).setView([52.52,13.405],12);
+  L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{attribution:"© OpenStreetMap"}).addTo(mapInstance);
+  const bounds=[];
+  events.forEach((ev,i)=>{
+    if(!ev.lat||!ev.lng)return;
+    const c=PINS[ev.category]||"#378ADD";
+    L.marker([ev.lat,ev.lng],{icon:makePin(i+1,c)}).addTo(mapInstance)
+      .bindPopup(`<strong>${ev.name}</strong><br/><span style="font-size:12px;color:#666">${ev.venue}</span>`);
+    bounds.push([ev.lat,ev.lng]);
+  });
+  if(bounds.length>1)mapInstance.fitBounds(bounds,{padding:[40,40]});
+  else if(bounds.length===1)mapInstance.setView(bounds[0],14);
+}
+
+function buildCards(events){
+  const c=document.getElementById("event-cards");c.innerHTML="";
+  events.forEach((ev,i)=>{
+    const color=PINS[ev.category]||"#378ADD";
+    const badge=BADGES[ev.category]||BADGES.culture;
+    const div=document.createElement("div");div.className="event-card";
+    div.innerHTML=`<div class="card-top"><div class="card-header"><div style="display:flex;align-items:center;gap:10px;flex:1;min-width:0"><div class="card-num" style="background:${color}">${i+1}</div><div style="min-width:0"><div class="card-title">${ev.name}</div><div class="card-meta">${[ev.venue,ev.when].filter(Boolean).join(" · ")}</div></div></div><div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px;flex-shrink:0"><span class="badge" style="${badge}">${ev.category||"event"}</span>${ev.free?'<span class="free-badge">✓ free</span>':""}</div></div></div><div class="card-body"><p class="card-why">${ev.why_for_you}</p></div><div class="card-footer"><p class="card-honest">Honest: ${ev.honest_bit||""}</p>${ev.url?`<a class="card-link" href="${ev.url}" target="_blank">More info →</a>`:""}</div>`;
+    c.appendChild(div);
+  });
+}
+
+async function runAgent(){
+  const loading=document.getElementById("loading-msg");
+  const errEl=document.getElementById("error-form");
+  errEl.classList.add("hidden");
+  loading.classList.remove("hidden");
+  loading.textContent="Searching Berlin events for "+sel.dateLabel+" — about 20 seconds...";
+  document.getElementById("run-btn").disabled=true;
+  try{
+    const dateStr=longDate(new Date(sel.date+"T12:00:00"));
+    const typeStr=sel.types.length?"Preferred types: "+sel.types.join(", ")+".":"No type preference.";
+    const res=await fetch("/api/chat",{
+      method:"POST",
+      headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({
+        model:"claude-sonnet-4-20250514",
+        max_tokens:2000,
+        tools:[{type:"web_search_20250305",name:"web_search"}],
+        system:`You are a brilliant, opinionated Berlin cultural insider. The user wants events on ${dateStr}. Use web search to find REAL events on that exact date in Berlin. Search multiple times. Do not invent events. Pick exactly 3 matching the user's profile. Include real venue names, exact times, Berlin neighbourhood, and accurate lat/lng coordinates. Respond ONLY as valid JSON, no markdown: {"search_summary":"1 sentence","events":[{"name":"","category":"art|music|film|food|nature|culture|nightlife|market","venue":"venue, neighbourhood","when":"exact time","why_for_you":"2-3 sentences","honest_bit":"1 sentence","url":"url or null","free":true or false,"lat":52.XXXXX,"lng":13.XXXXX}]}`,
+        messages:[{role:"user",content:`Date: ${dateStr}\nMood: ${sel.mood}\nEnergy: ${sel.energy}\nGoing: ${sel.company}\n${typeStr}\n\nFind me 3 real events on this date in Berlin.`}]
+      })
+    });
+    const data=await res.json();
+    if(!res.ok)throw new Error(data.error?.message||"Server error "+res.status);
+    const tb=data.content&&data.content.find(b=>b.type==="text");
+    if(!tb)throw new Error("No response from agent");
+    const parsed=JSON.parse(tb.text.replace(/```json|```/g,"").trim());
+    document.getElementById("form-view").classList.add("hidden");
+    document.getElementById("results-view").classList.remove("hidden");
+    document.getElementById("results-sub").textContent=[sel.dateLabel,sel.mood,sel.company].filter(Boolean).join(" · ");
+    document.getElementById("search-summary").textContent=parsed.search_summary||"";
+    buildMap(parsed.events||[]);
+    buildCards(parsed.events||[]);
+  }catch(e){
+    errEl.textContent="Something went wrong: "+e.message;
+    errEl.classList.remove("hidden");
+    document.getElementById("run-btn").disabled=false;
+  }finally{loading.classList.add("hidden");}
+}
+
+function resetForm(){
+  document.getElementById("results-view").classList.add("hidden");
+  document.getElementById("form-view").classList.remove("hidden");
+  document.querySelectorAll(".chip,.date-chip").forEach(c=>c.classList.remove("selected"));
+  document.getElementById("custom-date-wrap").style.display="none";
+  sel={date:null,dateLabel:null,mood:null,energy:null,company:null,types:[]};
+  updateBtn();
+}
+
+buildDates();
+buildChips("mood-chips",MOODS,"mood",true);
+buildChips("energy-chips",ENERGY,"energy",true);
+buildChips("company-chips",COMPANY,"company",true);
+buildChips("type-chips",TYPES,"types",false);
+</script>
+</body>
+</html>
